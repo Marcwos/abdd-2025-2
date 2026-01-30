@@ -1,0 +1,94 @@
+services:
+  postgres-america:
+    image: postgres:15
+    container_name: postgres-america
+    environment:
+      POSTGRES_DB: globalshop
+      POSTGRES_USER: symmetricds
+      POSTGRES_PASSWORD: symmetricds
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_america_data:/var/lib/postgresql/data
+      - ./init-db/postgres:/docker-entrypoint-initdb.d
+    networks:
+      - globalshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U symmetricds -d globalshop"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mysql-europe:
+    image: mysql:8.0
+    container_name: mysql-europe
+    command: --log-bin-trust-function-creators=1
+    environment:
+      MYSQL_DATABASE: globalshop
+      MYSQL_USER: symmetricds
+      MYSQL_PASSWORD: symmetricds
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_europe_data:/var/lib/mysql
+      - ./init-db/mysql:/docker-entrypoint-initdb.d
+    networks:
+      - globalshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -proot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  symmetricds-america:
+    image: jumpmind/symmetricds:3.16
+    container_name: symmetricds-america
+    depends_on:
+      postgres-america:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres-america
+      DB_NAME: globalshop
+      DB_USER: symmetricds
+      POSTGRES_PASSWORD: symmetricds
+    ports:
+      - "31415:31415"
+    volumes:
+      - ./symmetricds/america/engines:/opt/symmetric-ds/engines
+      - ./symmetricds/america/symmetric-server.properties:/opt/symmetric-ds/conf/symmetric-server.properties
+      - ./symmetricds/america/entrypoint.sh:/opt/symmetric-ds/entrypoint.sh
+    entrypoint: ["/bin/bash", "/opt/symmetric-ds/entrypoint.sh"]
+    networks:
+      - globalshop-network
+
+
+  symmetricds-europe:
+    image: jumpmind/symmetricds:3.16
+    container_name: symmetricds-europe
+    depends_on:
+      mysql-europe:
+        condition: service_healthy
+      symmetricds-america:
+        condition: service_started
+    environment:
+      DB_HOST: mysql-europe
+      DB_NAME: globalshop
+      DB_USER: symmetricds
+      POSTGRES_PASSWORD: symmetricds
+    ports:
+      - "31416:31416"
+    volumes:
+      - ./symmetricds/europe/engines:/opt/symmetric-ds/engines
+      - ./symmetricds/europe/symmetric-server.properties:/opt/symmetric-ds/conf/symmetric-server.properties
+      - ./symmetricds/europe/entrypoint.sh:/opt/symmetric-ds/entrypoint.sh
+    entrypoint: ["/bin/bash", "/opt/symmetric-ds/entrypoint.sh"]
+    networks:
+      - globalshop-network
+
+networks:
+  globalshop-network:
+
+volumes:
+  pg_america_data:
+  mysql_europe_data:

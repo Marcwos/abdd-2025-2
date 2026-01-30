@@ -147,3 +147,9 @@ SELECT
     'Database is ready for SymmetricDS replication' AS '';
 SELECT 
     '=================================================' AS '';
+
+-- ============================================
+-- Permisos adicionales para SymmetricDS
+-- ============================================
+GRANT PROCESS, SUPER ON *.* TO 'symmetricds'@'%';
+FLUSH PRIVILEGES;
